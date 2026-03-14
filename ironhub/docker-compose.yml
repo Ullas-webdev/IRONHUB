@@ -1,0 +1,51 @@
+version: '3.9'
+
+services:
+
+  # ── MongoDB ──────────────────────────────────────────────────
+  mongodb:
+    image: mongo:6-jammy
+    container_name: ironhub_db
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: ${DB_PASSWORD:-ironhub_secret}
+      MONGO_INITDB_DATABASE: ironhub
+    volumes:
+      - mongodata:/data/db
+    ports:
+      - "27017:27017"
+
+  # ── Backend API ─────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ironhub_api
+    restart: unless-stopped
+    depends_on:
+      - mongodb
+    environment:
+      NODE_ENV:      production
+      PORT:          5000
+      MONGO_URI:     mongodb://admin:${DB_PASSWORD:-ironhub_secret}@mongodb:27017/ironhub?authSource=admin
+      JWT_SECRET:    ${JWT_SECRET:-change_this_in_production_please}
+      JWT_EXPIRES_IN: 7d
+      CLIENT_URL:    http://localhost
+    ports:
+      - "5000:5000"
+
+  # ── Frontend ────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ironhub_web
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+
+volumes:
+  mongodata:
